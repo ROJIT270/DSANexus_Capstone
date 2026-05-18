@@ -57,6 +57,7 @@ ENV/
 env.bak/
 venv.bak/
 .pixi
+*.pyc
 
 # AI/ML Specifics (Llama/Fine-tuning/RAG)
 # We ignore these because they are either huge or managed by LFS
