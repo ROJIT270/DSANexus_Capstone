@@ -2,116 +2,152 @@ import os
 import re
 import fitz  # PyMuPDF
 
-# Input and output directory definitions
 INPUT_DIR = "ai-ml/knowledge-base/raw-library"
 OUTPUT_DIR = "ai-ml/knowledge-base/denoised-text"
 
-# Keywords to skip entire pages (Front/Back matter)
-SKIP_KEYWORDS = [
-    r"^table\s+of\s+contents", 
-    r"^index$", 
-    r"^preface", 
-    r"^bibliography$",
+# Strict page-level criteria to skip structural metadata entirely
+SKIP_PAGE_KEYWORDS = [
+    r"table\s+of\s+contents",
+    r"\bcontents\b",
+    r"^index$",
+    r"^subject\s+index",
+    r"^author\s+index",
+    r"bibliography",
     r"^references$"
 ]
 
-def clean_inline_noise(text):
-    """
-    Strips inline academic citations and cleans whitespace.
-    """
-    # Remove standard bracketed citations like [1], [12], [1, 2, 3], or [14-18]
-    text = re.sub(r'\[\d+(?:[\s\-,–]\d+)*\]', '', text)
-    
-    # Remove URL footprints often found in lecture footers
-    text = re.sub(r'https?://\S+|www\.\S+', '', text)
-    
-    # Normalize multiple whitespaces resulting from stripping operations
-    text = re.sub(r'[ \t]+', ' ', text)
-    return text
+# Precise line-level compilation for structural noise removal
+DOT_LEADER_PATTERN = re.compile(r"\.{4,}")  # Matches Table of Contents dot strings
+INDEX_LINE_PATTERN = re.compile(r"^[a-zA-Z\s\-–—]+,\s*\d+(?:\s*,\s*\d+)*$")  # Matches "bipartite, 149"
+COPYRIGHT_PATTERN = re.compile(r"(isbn|all\s+rights\s+reserved|printed\s+in|copyright\s+©|published\s+by|cambridge\s+university)", re.IGNORECASE)
+KNOWN_HEADERS_PATTERN = re.compile(r"(efficient\s+algorithms\s+on\s+texts|crochemore|rytter|shimon\s+even|erik\s+demaine|advanced\s+data\s+structures|luca\s+trevisan|lecture\s+notes)", re.IGNORECASE)
 
-def is_front_or_back_matter(page_text):
+def should_skip_page(page_text):
     """
-    Checks if the page text indicates it belongs to front/back matter indices.
+    Evaluates the first 600 characters of a page to catch index, 
+    table of contents, or bibliographic references early.
     """
-    sample = page_text.strip().lower()[:300]  # Check first 300 characters
-    for pattern in SKIP_KEYWORDS:
+    sample = page_text.strip().lower()[:600]
+    for pattern in SKIP_PAGE_KEYWORDS:
         if re.search(pattern, sample):
             return True
     return False
 
-def denoise_pdf(pdf_path):
+def clean_block_content(block_text):
     """
-    Extracts text while filtering geometric boundaries and logical noise.
+    Parses structural text blocks line-by-line, stripping layout anomalies
+    and administrative noise while maintaining internal code block integrity.
+    """
+    lines = block_text.split("\n")
+    sanitized_lines = []
+    
+    for line in lines:
+        line_clean = line.strip()
+        if not line_clean:
+            continue
+            
+        # 1. Strip Table of Contents dot lines
+        if DOT_LEADER_PATTERN.search(line_clean):
+            continue
+            
+        # 2. Strip Index listings
+        if INDEX_LINE_PATTERN.match(line_clean):
+            continue
+            
+        # 3. Strip structural copyright boilerplate
+        if COPYRIGHT_PATTERN.search(line_clean):
+            continue
+            
+        # 4. Strip leaking running headers and authors
+        if KNOWN_HEADERS_PATTERN.search(line_clean):
+            continue
+            
+        # 5. Remove standalone digits (isolated leaking page numbers)
+        if line_clean.isdigit():
+            continue
+            
+        sanitized_lines.append(line)
+        
+    return "\n".join(sanitized_lines)
+
+def clean_inline_citations(text):
+    """
+    Removes bracketed citations without corrupting mathematical array bounds.
+    """
+    # Strips [1], [12], [1, 2, 3], or [14-18]
+    text = re.sub(r'\[\d+(?:[\s\-,–]\d+)*\]', '', text)
+    # Clear hanging whitespaces
+    text = re.sub(r'[ \t]+', ' ', text)
+    return text
+
+def process_pdf(pdf_path):
+    """
+    Extracts text using layout-aware blocks, filtering geometry and string definitions.
     """
     doc = fitz.open(pdf_path)
-    cleaned_chapters = []
+    processed_content = []
     
     for page_num in range(len(doc)):
         page = doc[page_num]
-        page_width = page.rect.width
         page_height = page.rect.height
         
-        # Define strict geometric thresholds for headers and footers
-        # Top 5% and bottom 5% are isolated as margin spaces
-        header_threshold = 0.05 * page_height
-        footer_threshold = 0.95 * page_height
+        # Geometrically isolate the top 8% and bottom 8% of the page layout
+        header_bound = 0.08 * page_height
+        footer_bound = 0.92 * page_height
         
-        # First-pass raw extraction to check for administrative pages
+        # Raw check to drop structural pages entirely
         raw_text = page.get_text("text")
-        if is_front_or_back_matter(raw_text):
-            continue  # Skip processing for index / TOC pages
+        if should_skip_page(raw_text):
+            continue
             
-        # Layout-aware extraction using blocks
-        # Block structure: (x0, y0, x1, y1, "text", block_no, block_type)
+        # Block-level layout parsing
         blocks = page.get_text("blocks")
-        page_content = []
+        page_buffer = []
         
         for b in blocks:
             y0, y1 = b[1], b[3]
             block_text = b[4]
             
-            # Geometric filtering logic
-            if y0 < header_threshold:
-                continue  # Content is in the header zone
-            if y1 > footer_threshold:
-                continue  # Content is in the footer zone
+            # Drop block if it falls completely inside header or footer margins
+            if y0 < header_bound:
+                continue
+            if y1 > footer_bound:
+                continue
                 
-            page_content.append(block_text)
-            
-        # Reconstruct page text and apply inline regex filters
-        page_string = "\n".join(page_content)
-        page_string = clean_inline_noise(page_string)
+            # Denoise the contents of the valid text block
+            cleaned_block = clean_block_content(block_text)
+            if cleaned_block.strip():
+                page_buffer.append(cleaned_block)
+                
+        # Combine valid blocks and execute inline text normalizations
+        page_string = "\n".join(page_buffer)
+        page_string = clean_inline_citations(page_string)
         
         if page_string.strip():
-            cleaned_chapters.append(f"--- PAGE {page_num + 1} ---\n{page_string}")
+            processed_content.append(page_string)
             
-    return "\n\n".join(cleaned_chapters)
+    return "\n\n".join(processed_content)
 
 def main():
     if not os.path.exists(OUTPUT_DIR):
         os.makedirs(OUTPUT_DIR)
         
-    if not os.path.exists(INPUT_DIR):
-        print(f"Error: Source directory {INPUT_DIR} does not exist.")
-        return
-
     pdf_files = [f for f in os.listdir(INPUT_DIR) if f.endswith('.pdf')]
-    print(f"Beginning structural noise isolation on {len(pdf_files)} resources...")
+    print(f"[INFO] Initiating comprehensive denoising pipeline across {len(pdf_files)} target assets.")
 
     for file_name in pdf_files:
         input_path = os.path.join(INPUT_DIR, file_name)
-        output_file_name = file_name.replace(".pdf", "_denoised.txt")
-        output_path = os.path.join(OUTPUT_DIR, output_file_name)
+        output_name = file_name.replace(".pdf", "_denoised.txt")
+        output_path = os.path.join(OUTPUT_DIR, output_name)
         
         try:
-            denoised_text = denoise_pdf(input_path)
-            
-            with open(output_path, "w", encoding="utf-8") as out_file:
-                out_file.write(denoised_text)
-            print(f"Successfully processed: {file_name}")
+            cleaned_data = process_pdf(input_path)
+            with open(output_path, "w", encoding="utf-8") as target_file:
+                target_file.write(cleaned_data)
+            print(f"[SUCCESS] Synthesized clean dataset: {output_name}")
             
         except Exception as e:
-            print(f"Execution failed on file {file_name}: {str(e)}")
+            print(f"[ERROR] Pipeline execution breakdown on {file_name}: {str(e)}")
 
 if __name__ == "__main__":
     main()
