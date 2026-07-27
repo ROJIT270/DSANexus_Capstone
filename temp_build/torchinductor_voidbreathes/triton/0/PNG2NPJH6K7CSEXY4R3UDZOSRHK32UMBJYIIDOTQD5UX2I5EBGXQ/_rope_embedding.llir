@@ -1,0 +1,132 @@
+; ModuleID = 'LLVMDialectModule'
+source_filename = "LLVMDialectModule"
+target datalayout = "e-p3:32:32-p4:32:32-p5:32:32-p6:32:32-p7:32:32-i64:64-i128:128-i256:256-v16:16-v32:32-n16:32:64"
+
+; Function Attrs: nounwind
+define ptx_kernel void @_rope_embedding(ptr addrspace(1) %0, ptr addrspace(1) %1, ptr addrspace(1) %2, i32 %3, ptr addrspace(1) readnone captures(none) %4, ptr addrspace(1) readnone captures(none) %5) local_unnamed_addr #0 {
+  %7 = tail call i32 @llvm.nvvm.read.ptx.sreg.ctaid.x()
+  %8 = tail call i32 @llvm.nvvm.read.ptx.sreg.ctaid.y()
+  %9 = tail call i32 @llvm.nvvm.read.ptx.sreg.tid.x()
+  %10 = and i32 %9, 63
+  %11 = srem i32 %7, %3
+  %12 = shl i32 %11, 7
+  %13 = sext i32 %12 to i64
+  %14 = getelementptr bfloat, ptr addrspace(1) %2, i64 %13
+  %15 = zext nneg i32 %10 to i64
+  %16 = getelementptr bfloat, ptr addrspace(1) %14, i64 %15
+  %17 = tail call i16 asm sideeffect "mov.u16 $0, $1;\0A\09@$3 ld.global.b16 { $0 }, [ $2 + 0 ];", "=c,c,l,b"(i16 0, ptr addrspace(1) %16, i1 true) #2
+  %18 = bitcast i16 %17 to bfloat
+  %19 = getelementptr bfloat, ptr addrspace(1) %1, i64 %13
+  %20 = getelementptr bfloat, ptr addrspace(1) %19, i64 %15
+  %21 = tail call i16 asm sideeffect "mov.u16 $0, $1;\0A\09@$3 ld.global.b16 { $0 }, [ $2 + 0 ];", "=c,c,l,b"(i16 0, ptr addrspace(1) %20, i1 true) #2
+  %22 = bitcast i16 %21 to bfloat
+  %23 = mul i32 %7, 3072
+  %invariant.op = or disjoint i32 %23, %10
+  %.not = icmp samesign ugt i32 %8, 5
+  br i1 %.not, label %._crit_edge, label %._crit_edge.loopexit
+
+._crit_edge.loopexit:                             ; preds = %6
+  %24 = shl nuw nsw i32 %8, 9
+  %25 = and i32 %9, 64
+  %26 = icmp eq i32 %25, 0
+  %27 = shl nuw nsw i32 %8, 9
+  %.reass = add i32 %27, %invariant.op
+  %28 = sext i32 %.reass to i64
+  %29 = getelementptr bfloat, ptr addrspace(1) %0, i64 %28
+  %30 = tail call i16 asm sideeffect "mov.u16 $0, $1;\0A\09@$3 ld.global.b16 { $0 }, [ $2 + 0 ];", "=c,c,l,b"(i16 0, ptr addrspace(1) %29, i1 true) #2
+  %31 = bitcast i16 %30 to bfloat
+  %32 = getelementptr i8, ptr addrspace(1) %29, i64 128
+  %33 = tail call i16 asm sideeffect "mov.u16 $0, $1;\0A\09@$3 ld.global.b16 { $0 }, [ $2 + 0 ];", "=c,c,l,b"(i16 0, ptr addrspace(1) %32, i1 true) #2
+  %34 = bitcast i16 %33 to bfloat
+  %35 = fmul bfloat %22, %31
+  %36 = fmul bfloat %18, %34
+  %37 = fsub bfloat %35, %36
+  %38 = bitcast bfloat %37 to i16
+  tail call void asm sideeffect "@$2 st.global.b16 [ $1 + 0 ], { $0 };", "c,l,b"(i16 %38, ptr addrspace(1) %29, i1 %26) #2
+  %39 = fmul bfloat %22, %34
+  %40 = fmul bfloat %18, %31
+  %41 = fadd bfloat %40, %39
+  %42 = bitcast bfloat %41 to i16
+  tail call void asm sideeffect "@$2 st.global.b16 [ $1 + 0 ], { $0 };", "c,l,b"(i16 %42, ptr addrspace(1) %32, i1 %26) #2
+  %indvars.iv.next = shl nuw nsw i32 %8, 9
+  %43 = or disjoint i32 %indvars.iv.next, 128
+  %.reass.1 = add i32 %43, %invariant.op
+  %44 = sext i32 %.reass.1 to i64
+  %45 = getelementptr bfloat, ptr addrspace(1) %0, i64 %44
+  %46 = tail call i16 asm sideeffect "mov.u16 $0, $1;\0A\09@$3 ld.global.b16 { $0 }, [ $2 + 0 ];", "=c,c,l,b"(i16 0, ptr addrspace(1) %45, i1 true) #2
+  %47 = bitcast i16 %46 to bfloat
+  %48 = getelementptr i8, ptr addrspace(1) %45, i64 128
+  %49 = tail call i16 asm sideeffect "mov.u16 $0, $1;\0A\09@$3 ld.global.b16 { $0 }, [ $2 + 0 ];", "=c,c,l,b"(i16 0, ptr addrspace(1) %48, i1 true) #2
+  %50 = bitcast i16 %49 to bfloat
+  %51 = fmul bfloat %22, %47
+  %52 = fmul bfloat %18, %50
+  %53 = fsub bfloat %51, %52
+  %54 = bitcast bfloat %53 to i16
+  tail call void asm sideeffect "@$2 st.global.b16 [ $1 + 0 ], { $0 };", "c,l,b"(i16 %54, ptr addrspace(1) %45, i1 %26) #2
+  %55 = fmul bfloat %22, %50
+  %56 = fmul bfloat %18, %47
+  %57 = fadd bfloat %56, %55
+  %58 = bitcast bfloat %57 to i16
+  tail call void asm sideeffect "@$2 st.global.b16 [ $1 + 0 ], { $0 };", "c,l,b"(i16 %58, ptr addrspace(1) %48, i1 %26) #2
+  %indvars.iv.next.1 = shl nuw nsw i32 %8, 9
+  %59 = or disjoint i32 %indvars.iv.next.1, 256
+  %.reass.2 = add i32 %59, %invariant.op
+  %60 = sext i32 %.reass.2 to i64
+  %61 = getelementptr bfloat, ptr addrspace(1) %0, i64 %60
+  %62 = tail call i16 asm sideeffect "mov.u16 $0, $1;\0A\09@$3 ld.global.b16 { $0 }, [ $2 + 0 ];", "=c,c,l,b"(i16 0, ptr addrspace(1) %61, i1 true) #2
+  %63 = bitcast i16 %62 to bfloat
+  %64 = getelementptr i8, ptr addrspace(1) %61, i64 128
+  %65 = tail call i16 asm sideeffect "mov.u16 $0, $1;\0A\09@$3 ld.global.b16 { $0 }, [ $2 + 0 ];", "=c,c,l,b"(i16 0, ptr addrspace(1) %64, i1 true) #2
+  %66 = bitcast i16 %65 to bfloat
+  %67 = fmul bfloat %22, %63
+  %68 = fmul bfloat %18, %66
+  %69 = fsub bfloat %67, %68
+  %70 = bitcast bfloat %69 to i16
+  tail call void asm sideeffect "@$2 st.global.b16 [ $1 + 0 ], { $0 };", "c,l,b"(i16 %70, ptr addrspace(1) %61, i1 %26) #2
+  %71 = fmul bfloat %22, %66
+  %72 = fmul bfloat %18, %63
+  %73 = fadd bfloat %72, %71
+  %74 = bitcast bfloat %73 to i16
+  tail call void asm sideeffect "@$2 st.global.b16 [ $1 + 0 ], { $0 };", "c,l,b"(i16 %74, ptr addrspace(1) %64, i1 %26) #2
+  %75 = or disjoint i32 %24, 384
+  %.reass.3 = add i32 %75, %invariant.op
+  %76 = sext i32 %.reass.3 to i64
+  %77 = getelementptr bfloat, ptr addrspace(1) %0, i64 %76
+  %78 = tail call i16 asm sideeffect "mov.u16 $0, $1;\0A\09@$3 ld.global.b16 { $0 }, [ $2 + 0 ];", "=c,c,l,b"(i16 0, ptr addrspace(1) %77, i1 true) #2
+  %79 = bitcast i16 %78 to bfloat
+  %80 = getelementptr i8, ptr addrspace(1) %77, i64 128
+  %81 = tail call i16 asm sideeffect "mov.u16 $0, $1;\0A\09@$3 ld.global.b16 { $0 }, [ $2 + 0 ];", "=c,c,l,b"(i16 0, ptr addrspace(1) %80, i1 true) #2
+  %82 = bitcast i16 %81 to bfloat
+  %83 = fmul bfloat %22, %79
+  %84 = fmul bfloat %18, %82
+  %85 = fsub bfloat %83, %84
+  %86 = bitcast bfloat %85 to i16
+  tail call void asm sideeffect "@$2 st.global.b16 [ $1 + 0 ], { $0 };", "c,l,b"(i16 %86, ptr addrspace(1) %77, i1 %26) #2
+  %87 = fmul bfloat %22, %82
+  %88 = fmul bfloat %18, %79
+  %89 = fadd bfloat %88, %87
+  %90 = bitcast bfloat %89 to i16
+  tail call void asm sideeffect "@$2 st.global.b16 [ $1 + 0 ], { $0 };", "c,l,b"(i16 %90, ptr addrspace(1) %80, i1 %26) #2
+  br label %._crit_edge
+
+._crit_edge:                                      ; preds = %._crit_edge.loopexit, %6
+  ret void
+}
+
+; Function Attrs: mustprogress nocallback nofree nosync nounwind speculatable willreturn memory(none)
+declare noundef range(i32 0, 2147483647) i32 @llvm.nvvm.read.ptx.sreg.ctaid.x() #1
+
+; Function Attrs: mustprogress nocallback nofree nosync nounwind speculatable willreturn memory(none)
+declare noundef range(i32 0, 65535) i32 @llvm.nvvm.read.ptx.sreg.ctaid.y() #1
+
+; Function Attrs: mustprogress nocallback nofree nosync nounwind speculatable willreturn memory(none)
+declare noundef range(i32 0, 1024) i32 @llvm.nvvm.read.ptx.sreg.tid.x() #1
+
+attributes #0 = { nounwind "nvvm.reqntid"="128" }
+attributes #1 = { mustprogress nocallback nofree nosync nounwind speculatable willreturn memory(none) }
+attributes #2 = { nounwind }
+
+!llvm.module.flags = !{!0, !1}
+
+!0 = !{i32 2, !"Debug Info Version", i32 3}
+!1 = !{i32 4, !"nvvm-reflect-ftz", i32 1}

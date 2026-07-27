@@ -1,1 +1,13 @@
-PyMuPDF==1.27.2.3
+fastapi>=0.100.0
+uvicorn>=0.20.0
+python-dotenv>=1.0.0
+groq>=0.4.0
+pinecone>=3.0.0
+sentence-transformers>=2.2.0
+torch>=2.4.0
+transformers>=4.40.0
+accelerate>=0.30.0
+peft>=0.10.0
+bitsandbytes>=0.43.0
+pymupdf>=1.24.0
+unsloth @ git+https://github.com/unslothai/unsloth.git

@@ -1,0 +1,12 @@
+from pinecone import Pinecone
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+pc = Pinecone(api_key=os.getenv("PINECONE_API_KEY"))
+index = pc.Index("dsanexus-kb")
+
+# WIPE IT
+index.delete(delete_all=True)
+print("Index cleared. Ready for fresh, clean data.")
+

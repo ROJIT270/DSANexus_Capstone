@@ -112,3 +112,14 @@ coverage.xml
 *.zip
 *.tar.gz
 *.7z
+
+# AI/ML Specifics (Llama/Fine-tuning/RAG)
+# We ignore these because they are either huge or managed by LFS
+ai-ml/models/
+ai-ml/fine-tuning/checkpoints/
+ai-ml/fine-tuning/results/
+ai-ml/rag-engine/index_cache/
+.ipynb_checkpoints/
+data/raw/
+data/interim/
+data/processed/
