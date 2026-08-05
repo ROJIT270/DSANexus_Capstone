@@ -37,10 +37,41 @@ export const Register = () => {
       });
       return;
     }
-    await res.json();
+    const regData = await res.json();
     toast.success("Account created successfully!", {
       position: "top-right",
     });
+
+    // Auto-login newly registered user
+    try {
+      const loginRes = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: data.email,
+          password: data.password,
+        }),
+      });
+
+      if (loginRes.ok) {
+        const loginData = await loginRes.json();
+        localStorage.setItem("token", loginData.access_token);
+        if (loginData.user) {
+          localStorage.setItem("user", JSON.stringify(loginData.user));
+        }
+      } else {
+        // Fallback: store registered user details if login endpoint response differs
+        localStorage.setItem("user", JSON.stringify({
+          id: regData.id,
+          fullname: data.fullName,
+          email: data.email,
+          profile_image: regData.profile_image || null,
+        }));
+      }
+    } catch (e) {
+      console.error("Auto-login failed:", e);
+    }
+
     navigate("/dashboard");
   };
   return (

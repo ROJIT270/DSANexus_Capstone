@@ -72,7 +72,7 @@ function highlightCode(code: string, _lang: string): React.ReactNode {
     escaped = escaped.replace(comments, '<span class="text-slate-500 font-normal">$1</span>');
     escaped = escaped.replace(strings, '<span class="text-amber-300">$1$2$1</span>');
     escaped = escaped.replace(keywords, '<span class="text-rose-400 font-semibold">$1</span>');
-    
+
     return (
       <div key={idx} className="table-row">
         <span className="table-cell text-slate-500 select-none text-right pr-4 text-xs font-mono w-6">{idx + 1}</span>
@@ -95,7 +95,7 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
     <div className="my-4 rounded-xl overflow-hidden border border-slate-700 bg-slate-950 shadow-md">
       <div className="flex justify-between items-center px-4 py-2 bg-slate-900 border-b border-slate-800 text-slate-300 text-xs font-semibold font-sans">
         <span className="uppercase text-slate-400">{lang || 'code'}</span>
-        <button 
+        <button
           onClick={handleCopy}
           className="flex items-center gap-1.5 hover:text-white transition duration-150 focus:outline-none cursor-pointer"
         >
@@ -130,7 +130,7 @@ function renderTextLineWithFormatting(line: string, isUser: boolean): React.Reac
   let lastIdx = 0;
   const regex = /(\*\*.*?\*\*|\*.*?\*|`.*?`)/g;
   let match;
-  
+
   while ((match = regex.exec(line)) !== null) {
     if (match.index > lastIdx) {
       parts.push(line.substring(lastIdx, match.index));
@@ -145,11 +145,11 @@ function renderTextLineWithFormatting(line: string, isUser: boolean): React.Reac
     }
     lastIdx = regex.lastIndex;
   }
-  
+
   if (lastIdx < line.length) {
     parts.push(line.substring(lastIdx));
   }
-  
+
   return <>{parts}</>;
 }
 
@@ -161,7 +161,7 @@ function renderTextToken(text: string, isUser: boolean): React.JSX.Element {
       {lines.map((line, idx) => {
         const trimmed = line.trim();
         if (!trimmed) return <div key={idx} className="h-2" />;
-        
+
         if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
           return (
             <li key={idx} className={`list-disc ml-6 ${textClass}`}>
@@ -169,7 +169,7 @@ function renderTextToken(text: string, isUser: boolean): React.JSX.Element {
             </li>
           );
         }
-        
+
         const orderedMatch = trimmed.match(/^(\d+)\.\s(.*)/);
         if (orderedMatch) {
           return (
@@ -178,7 +178,7 @@ function renderTextToken(text: string, isUser: boolean): React.JSX.Element {
             </li>
           );
         }
-        
+
         return (
           <p key={idx} className={`whitespace-pre-wrap leading-relaxed ${textClass}`}>
             {renderTextLineWithFormatting(line, isUser)}
@@ -311,14 +311,13 @@ export default function Chatbox({ messages, loading, onSendMessage }: ChatboxPro
         {messages.map((msg, index) => {
           const isUser = msg.role === 'user';
           return (
-            <div 
-              key={index} 
-              className={`p-4 rounded-xl max-w-2xl shadow-sm ${
-                isUser ? 'bg-indigo-600 text-white ml-auto' : 'bg-gray-100 text-gray-800'
-              }`}
+            <div
+              key={index}
+              className={`p-4 rounded-xl max-w-2xl shadow-sm ${isUser ? 'bg-indigo-600 text-white ml-auto' : 'bg-gray-100 text-gray-800'
+                }`}
             >
               {renderMessageContent(msg.content, isUser)}
-              
+
               {msg.source && msg.source !== "No Source" && msg.content.trim() !== "" && (
                 <div className="mt-3 text-xs border-t border-gray-200 pt-2 flex justify-between items-center opacity-85">
                   <span className="font-semibold text-slate-600">📚 {msg.source}</span>
@@ -328,7 +327,22 @@ export default function Chatbox({ messages, loading, onSendMessage }: ChatboxPro
             </div>
           );
         })}
-        {loading && <div className="text-gray-400 italic animate-pulse">Streaming response from DSANexus RAG engine...</div>}
+        {loading && (
+          <div className="flex items-center gap-3 p-4 rounded-xl max-w-md bg-slate-50 border border-indigo-100 shadow-sm my-2 text-slate-700 animate-fade-in">
+            <div className="relative flex items-center justify-center w-7 h-7">
+              <div className="absolute inset-0 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></div>
+              <div className="w-2 h-2 rounded-full bg-indigo-600"></div>
+            </div>
+            <div className="flex items-center gap-1.5 font-medium text-sm text-indigo-950">
+              <span>Generating response</span>
+              <span className="flex gap-1 ml-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 animate-bounce" style={{ animationDelay: '0ms' }}></span>
+                <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 animate-bounce" style={{ animationDelay: '150ms' }}></span>
+                <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 animate-bounce" style={{ animationDelay: '300ms' }}></span>
+              </span>
+            </div>
+          </div>
+        )}
       </div>
 
       <form onSubmit={handleSubmit} className="p-4 border-t border-gray-200 flex gap-3 bg-white">
@@ -339,8 +353,8 @@ export default function Chatbox({ messages, loading, onSendMessage }: ChatboxPro
           placeholder="Ask a data structures or algorithms question..."
           className="flex-1 border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:border-indigo-500 text-gray-800"
         />
-        <button 
-          type="submit" 
+        <button
+          type="submit"
           disabled={loading}
           className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-lg font-medium transition disabled:opacity-50 cursor-pointer"
         >

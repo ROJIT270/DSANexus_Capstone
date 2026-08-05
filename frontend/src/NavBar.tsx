@@ -97,11 +97,11 @@ export const NavBar = ({
           <img
             width={36}
             height={36}
-            className="rounded-full object-cover border border-gray-300"
+            className="rounded-full object-cover border border-gray-300 bg-gray-100"
             src={
               user?.profile_image
                 ? `http://localhost:8000${user.profile_image}`
-                : "https://pfpmaker.com/images/tools/ai-avatars-3.webp"
+                : "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='50' fill='%23E2E8F0'/><circle cx='50' cy='38' r='18' fill='%2394A3B8'/><path d='M20 85C20 66 33 60 50 60C67 60 80 85 80 85' fill='%2394A3B8'/></svg>"
             }
             alt="Avatar"
           />
