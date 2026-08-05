@@ -46,18 +46,21 @@ pc = Pinecone(api_key=os.getenv("PINECONE_API_KEY"))
 index = pc.Index("dsanexus-kb")
 
 print("Loading Embedder...")
-embedder = SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2')
+embedder = SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2', device='cpu')
 
 print("Loading Cross-Encoder Re-ranker...")
 # Sigmoid activation normalizes raw scores to a 0.0 - 1.0 probability range
-reranker = CrossEncoder("BAAI/bge-reranker-base", max_length=512, activation_fn=torch.nn.Sigmoid())
+reranker = CrossEncoder("BAAI/bge-reranker-base", max_length=512, activation_fn=torch.nn.Sigmoid(), device='cpu')
 
 print("Loading Local LLM (Unsloth from Hugging Face)...")
 try:
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
     model, tokenizer = FastLanguageModel.from_pretrained(
         model_name="VoidBreathes/dsanexus-llama-finetuned",
         max_seq_length=2048,
         load_in_4bit=True,
+        device_map="cuda:0",
     )
     FastLanguageModel.for_inference(model)
 except Exception as e:

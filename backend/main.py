@@ -44,6 +44,10 @@ app = FastAPI(
     version="2.2.0"
 )
 
+from pathlib import Path
+
+upload_dir = Path("uploads")
+upload_dir.mkdir(parents=True, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 app.include_router(auth_router)
 

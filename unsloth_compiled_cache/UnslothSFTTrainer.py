@@ -1,6 +1,6 @@
 """
-2026.6.7
-2026.6.9
+2026.7.3
+2026.7.5
 5.5.0
 0.24.0
 __UNSLOTH_VERSIONING__
@@ -86,8 +86,14 @@ def prepare_for_training_mode(f):
                 pass
         # Enable training mode
         _was_training = None
-        # Get gradient checkpointing setting from training arguments
-        use_gc = getattr(self.args, 'gradient_checkpointing', True)
+        # Restore the GC mode the model was configured with at setup; fall back to
+        # the training args only when it wasn't recorded (issue #4735). Use hasattr,
+        # not a None sentinel, so a deliberately-recorded None is restored verbatim.
+        _model = getattr(self, 'model', None)
+        if hasattr(_model, '_unsloth_gradient_checkpointing'):
+            use_gc = _model._unsloth_gradient_checkpointing
+        else:
+            use_gc = getattr(self.args, 'gradient_checkpointing', True)
         if hasattr(self, 'model') and hasattr(self.model, "training"):
             _was_training = self.model.training
         if hasattr(self, 'model') and hasattr(self.model, "for_training"):
@@ -1065,6 +1071,15 @@ class _UnslothSFTTrainer(BaseTrainer):
         formatting_func: Optional[Callable[[dict], str]],
         dataset_name: str,
     ) -> Union[Dataset, IterableDataset]:
+        import inspect as _inspect
+        try:
+            _unsloth_pack_has_strategy = "strategy" in _inspect.signature(pack_dataset).parameters
+        except Exception:
+            _unsloth_pack_has_strategy = True
+        _unsloth_wrapped_packing = packing and (
+            getattr(args, "packing_strategy", None) == "wrapped"
+            or not _unsloth_pack_has_strategy
+        )
         # All Unsloth Zoo code licensed under LGPLv3
         try:
             if isinstance(dataset, ConstantLengthDataset): return dataset
@@ -1199,7 +1214,7 @@ class _UnslothSFTTrainer(BaseTrainer):
             def _tokenize(example):
                 return tokenizer(
                     example[dataset_text_field] if not do_formatting_func else formatting_func(example),
-                    truncation = do_truncation,
+                    truncation = do_truncation and not _unsloth_wrapped_packing,
                     max_length = max_seq_length,
                     return_token_type_ids = _needs_token_type_ids,
                     add_special_tokens = add_special_tokens,
@@ -1257,7 +1272,7 @@ class _UnslothSFTTrainer(BaseTrainer):
                             example["prompt"] + _completion,
                             add_special_tokens=add_special_tokens,
                         )["input_ids"]
-                    if do_truncation and max_seq_length > 0:
+                    if do_truncation and not _unsloth_wrapped_packing and max_seq_length > 0:
                         pc_ids = pc_ids[:max_seq_length]
                     n_prompt = min(len(prompt_ids), len(pc_ids))
                     completion_mask = [0] * n_prompt + [1] * (len(pc_ids) - n_prompt)
@@ -1300,11 +1315,13 @@ class _UnslothSFTTrainer(BaseTrainer):
                 raise ValueError("When packing is enabled, `max_seq_length` can't be `None`.")
     
             if use_desc: map_kwargs["desc"] = f"Unsloth: Packing {dataset_name} dataset"
+            _pack_kwargs = {"map_kwargs": map_kwargs}
+            if _unsloth_pack_has_strategy:
+                _pack_kwargs["strategy"] = getattr(args, "packing_strategy", "bfd")
             dataset = pack_dataset(
                 dataset.select_columns(used_column_names),
                 max_seq_length,
-                getattr(args, "packing_strategy", "bfd"),
-                map_kwargs,
+                **_pack_kwargs,
             )
         pass
         return dataset
@@ -1476,8 +1493,12 @@ class UnslothSFTTrainer(_UnslothSFTTrainer):
         use_fp16 = getattr(args, 'fp16', False)
         if type(use_fp16) is not bool: use_fp16 = False
         force_float32 = False
+        try:
+            from unsloth_zoo.device_type import device_is_bf16_supported as _bf16_supported
+        except Exception:
+            _bf16_supported = torch.cuda.is_bf16_supported
         full_finetuning = os.environ.get('UNSLOTH_ENABLE_FULL_FINETUNING', '0') == '1'
-        if not full_finetuning and (os.environ.get('UNSLOTH_FORCE_FLOAT32', '0') == '1'):
+        if os.environ.get('UNSLOTH_FORCE_FLOAT32', '0') == '1' and not (full_finetuning and _bf16_supported()):
             print('Unsloth: Switching to float32 training since model cannot work with float16')
             force_float32 = True
         mixed_precision_dtype = os.environ.get('UNSLOTH_MIXED_PRECISION', 'float32')
@@ -1486,8 +1507,12 @@ class UnslothSFTTrainer(_UnslothSFTTrainer):
         from unsloth_zoo.utils import _get_dtype
         dtype = _get_dtype(dtype)
         float16 = dtype == torch.float16
+        bfloat16 = dtype == torch.bfloat16
+        if full_finetuning:
+            if bfloat16 and use_fp16: use_fp16 = False
+            if float16 and use_bf16: use_bf16 = False
         if not force_float32 and (float16 and use_bf16): raise TypeError('Unsloth: Model is in float16 precision but you want to use bfloat16 precision. Set fp16 to `True` and bf16 to `False`')
-        if not force_float32 and (not float16 and use_fp16): raise TypeError('Unsloth: Model is in bfloat16 precision but you want to use float16 precision. Set fp16 to `False` and bf16 to `True`')
+        if not force_float32 and (bfloat16 and use_fp16): raise TypeError('Unsloth: Model is in bfloat16 precision but you want to use float16 precision. Set fp16 to `False` and bf16 to `True`')
         if force_float32:
             # Forced float32 training
             args.fp16 = False
@@ -1496,11 +1521,12 @@ class UnslothSFTTrainer(_UnslothSFTTrainer):
             if hasattr(args, 'mixed_precision'): args.mixed_precision = 'no'
             # args.mixed_precision is a new argument which needs to be set now
         elif (not use_bf16 and not use_fp16) and mixed_precision_dtype == 'float32':
-            # Mixed precision training
-            args.fp16 = float16
-            args.bf16 = not float16
-            os.environ['ACCELERATE_MIXED_PRECISION'] = 'fp16' if float16 else 'bf16'
-            if hasattr(args, 'mixed_precision'): args.mixed_precision = 'fp16' if float16 else 'bf16'
+            # Mixed precision training. bf16 only if the GPU supports it; V100/T4 use fp16.
+            use_bf16_amp = (not float16) and _bf16_supported()
+            args.fp16 = not use_bf16_amp
+            args.bf16 = use_bf16_amp
+            os.environ['ACCELERATE_MIXED_PRECISION'] = 'bf16' if use_bf16_amp else 'fp16'
+            if hasattr(args, 'mixed_precision'): args.mixed_precision = 'bf16' if use_bf16_amp else 'fp16'
             # args.mixed_precision is a new argument which needs to be set now
         elif mixed_precision_dtype == 'bfloat16':
             # Both False since bfloat16 full finetuning doesn't do any autocasting.
@@ -1586,7 +1612,8 @@ class UnslothSFTTrainer(_UnslothSFTTrainer):
                     print('Unsloth: We did not find `max_seq_length` or `max_length` in the model or args. We will set it to 1024.')
                     args.max_length = 1024
         if model is not None and hasattr(model, 'for_training'):
-            model.for_training(use_gradient_checkpointing=getattr(args, 'gradient_checkpointing', True))
+            _use_gc = model._unsloth_gradient_checkpointing if hasattr(model, '_unsloth_gradient_checkpointing') else getattr(args, 'gradient_checkpointing', True)
+            model.for_training(use_gradient_checkpointing=_use_gc)
         if 'tokenizer' in locals() and hasattr(tokenizer, 'padding_side'): tokenizer.padding_side = 'right'
         if 'processing_class' in locals():
             if hasattr(processing_class, 'padding_side'): processing_class.padding_side = 'right'
@@ -1641,7 +1668,8 @@ class UnslothSFTTrainer(_UnslothSFTTrainer):
             if getattr(args, "_n_gpu", 1) != 1:
                 args._n_gpu = 1
         if "model" in locals() and hasattr(model, "for_training"):
-            model.for_training(use_gradient_checkpointing=getattr(args, 'gradient_checkpointing', True))
+            _use_gc = model._unsloth_gradient_checkpointing if hasattr(model, '_unsloth_gradient_checkpointing') else getattr(args, 'gradient_checkpointing', True)
+            model.for_training(use_gradient_checkpointing=_use_gc)
         super().__init__(
             model = model,
             args = args,

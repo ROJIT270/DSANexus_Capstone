@@ -10,6 +10,7 @@ import asyncio
 from email_service import send_otp_email
 from utils.security import hash_password, verify_password
 from utils.jwt_handler import create_access_token
+from utils.auth import get_current_user, verify_token
 from fastapi import UploadFile, File
 from pathlib import Path
 import shutil
@@ -244,7 +245,7 @@ def reset_password(
         "message": "Password reset successful"
     }
 
-from utils.auth import verify_token
+
 
 @router.get("/profile")
 def profile(
