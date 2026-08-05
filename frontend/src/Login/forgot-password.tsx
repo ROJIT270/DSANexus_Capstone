@@ -57,6 +57,7 @@ export const ForgotPassword = () => {
             className="bg-[#5030E5] text-white hover:bg-[#5030E5]/90"
           >
             {" "}
+            
             Next <ArrowRight />{" "}
           </Button>
           <Link to="/login" className="flex text-gray-600 mx-auto">

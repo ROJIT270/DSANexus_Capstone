@@ -19,7 +19,7 @@ export const NavBar = ({
   return (
     <div className="flex justify-between items-center p-3 bg-white border-b border-gray-200">
       <div className="flex gap-12 items-center">
-        <h3 className="text-2xl font-bold text-gray-900">Insight Engine</h3>
+        <h3 className="text-2xl font-bold text-gray-900">DSANexus</h3>
         {showSearch && (
           <SearchInputField 
             value={searchQuery}

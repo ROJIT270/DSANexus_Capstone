@@ -21,6 +21,7 @@ export const Login = () => {
       },
       body: JSON.stringify(data),
     });
+  
     if (!res.ok) {
       const errorData = await res.json();
       console.log(errorData);

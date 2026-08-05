@@ -15,7 +15,7 @@ export const LandingPage = () => {
   return (
     <div>
       <div className="flex justify-between p-4">
-        <h1 className="text-xl font-bold"> Insight Engine</h1>
+        <h1 className="text-xl font-bold"> DSANexus</h1>
         <Button className="cursor-pointer" onClick={() => navigate("/login")}>
           {" "}
           Get Started
@@ -51,7 +51,7 @@ export const LandingPage = () => {
               transparency, and deep source integration.
             </p>
           </div>
-          <div className="grid grid-cols-3 gap-12 justify-center items-center p-8 mb-4">
+          <div className=" flex gap-12 justify-between items-center p-8 mb-4">
             <Card
               icon={<TransparentIcon width={48} height={44} />}
               title="Transparent Citations"
@@ -61,13 +61,13 @@ exact page and paragraph in your
 sources."
             />
 
-            <Card
+            {/* <Card
               icon={<SourceManagementIcon width={48} height={44} />}
               title="Source Management"
               description="Easily upload the PDFs, research papers,files,
 and web links to build a specialized
 knowledge base for your project."
-            />
+            /> */}
             <Card
               icon={<GroundedResponseIcon width={48} height={44} />}
               title="Grounded Responses"
@@ -80,7 +80,7 @@ sources."
         </div>
       </section>
 
-      <section className="bg-[#F6F6F8] ">
+      {/* <section className="bg-[#F6F6F8] ">
         <div className="flex flex-col  gap-4 p-8  ">
           <div className="px-8 flex gap-2 flex-col mt-4">
             <h1 className="font-bold text-3xl ">Real-World Impact</h1>
@@ -128,10 +128,10 @@ time."
             />
           </div>
         </div>
-      </section>
+      </section> */}
       <footer className="bg-white px-8 py-4">
         <div className="flex justify-between items-center">
-          <h3 className="font-bold text-xl">Insight Engine</h3>
+          <h3 className="font-bold text-xl">DSANexus</h3>
           <div className="flex gap-5 text-gray-500">
             <p>Privacy Policy</p>
             <p>Terms and Service</p>
@@ -139,7 +139,7 @@ time."
           </div>
         </div>
         <p className="text-gray-500">
-          © 2024 Insight Engine. All rights reserved.
+          © 2024 DSANexus. All rights reserved.
         </p>
       </footer>
     </div>
