@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import HamburgerIcon from "../icons/hamburger-icon";
 import NewChatIcon from "../icons/new-chat-icon";
 

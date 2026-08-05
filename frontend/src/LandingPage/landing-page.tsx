@@ -1,5 +1,4 @@
 import { Button } from "../components/button";
-import LandingPageImage from "../icons/landingPageImage";
 import { Card } from "../components/card";
 
 import { ImpactCards } from "../components/impact-cards";
