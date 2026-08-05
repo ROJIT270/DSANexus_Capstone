@@ -8,6 +8,7 @@ import uvicorn
 import logging
 import uuid
 from collections import defaultdict, deque
+from fastapi.staticfiles import StaticFiles
 
 # Import engine functions, live session memory dictionary, and true stream generators
 from engine import (
@@ -43,6 +44,7 @@ app = FastAPI(
     version="2.2.0"
 )
 
+app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 app.include_router(auth_router)
 
 # --- CORS ---

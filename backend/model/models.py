@@ -19,3 +19,4 @@ class User(Base):
 
     
     otp_expiry = Column(DateTime, nullable=True)
+    profile_image = Column(String, nullable=True)

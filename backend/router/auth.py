@@ -10,6 +10,10 @@ import asyncio
 from email_service import send_otp_email
 from utils.security import hash_password, verify_password
 from utils.jwt_handler import create_access_token
+from fastapi import UploadFile, File
+from pathlib import Path
+import shutil
+import uuid
 
 router = APIRouter(
     prefix="/auth",
@@ -108,11 +112,44 @@ def login_user(
     "user": {
         "id": user.id,
         "fullname": user.fullname,
-        "email": user.email
+        "email": user.email,
+        "profile_image": user.profile_image
     }
 }
 
+@router.post("/profile/image")
+async def upload_profile_image(
+    image: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    if not image.content_type.startswith("image/"):
+        raise HTTPException(
+            status_code=400,
+            detail="Please upload an image."
+        )
 
+    upload_dir = Path("uploads/profile")
+    upload_dir.mkdir(parents=True, exist_ok=True)
+
+    extension = Path(image.filename).suffix
+
+    filename = f"{uuid.uuid4()}{extension}"
+
+    filepath = upload_dir / filename
+
+    with open(filepath, "wb") as buffer:
+        shutil.copyfileobj(image.file, buffer)
+
+    current_user.profile_image = f"/uploads/profile/{filename}"
+
+    db.commit()
+    db.refresh(current_user)
+
+    return {
+        "message": "Profile updated successfully",
+        "profile_image": current_user.profile_image
+    }
 
 @router.post("/forgot-password")
 async def forgot_password(
