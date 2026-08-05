@@ -123,3 +123,4 @@ ai-ml/rag-engine/index_cache/
 data/raw/
 data/interim/
 data/processed/
+temp_build/
