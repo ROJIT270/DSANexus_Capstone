@@ -42,8 +42,8 @@ _META_LINE_RE = re.compile(
 # Reasoning / chain-of-thought blocks occasionally leaked by models.
 _REASONING_BLOCK_RE = re.compile(
     r"(?:"
-    r"``|"
-    r"``|"
+    r"<think>[\s\S]*?</think>|"
+    r"<thought>[\s\S]*?</thought>|"
     r"<thinking>[\s\S]*?</thinking>|"
     r"<reasoning>[\s\S]*?</reasoning>"
     r")",
@@ -58,6 +58,23 @@ def clean_response(text: str) -> str:
 
     cleaned = text.strip()
     cleaned = _REASONING_BLOCK_RE.sub("", cleaned)
+
+    # If the response contains explicit final answer demarcation, extract only the final answer
+    final_answer_match = re.search(
+        r"(?:^|\n)(?:The final answer is|Final Answer|Polished Answer)[:\s]*\n*",
+        cleaned,
+        re.IGNORECASE
+    )
+    if final_answer_match:
+        cleaned = cleaned[final_answer_match.end():].strip()
+
+    # Strip leading validator step headers (e.g. ## Step 1: Understand the Problem...)
+    cleaned = re.sub(
+        r"^(?:##?\s*Step\s*\d+[\s\S]*?(?=\n\n|\Z))+",
+        "",
+        cleaned,
+        flags=re.IGNORECASE
+    ).strip()
 
     # Iteratively peel leading meta preambles (models may stack several).
     for _ in range(5):

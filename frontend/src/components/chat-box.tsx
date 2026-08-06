@@ -196,7 +196,7 @@ function tokenize(text: string): Token[] {
   while (index < text.length) {
     const remaining = text.substring(index);
 
-    const mermaidMatch = remaining.match(/^```mermaid\s*\n([\s\S]*?)```/);
+    const mermaidMatch = remaining.match(/^```mermaid\s*\n([\s\S]*?)(?:```|$)/i);
     if (mermaidMatch) {
       tokens.push({ type: 'mermaid', content: mermaidMatch[1].trim() });
       index += mermaidMatch[0].length;
@@ -289,7 +289,7 @@ export default function Chatbox({ messages, loading, onSendMessage }: ChatboxPro
   const renderMessageContent = (content: string, isUser: boolean): React.JSX.Element[] => {
     const tokens = tokenize(content);
     return tokens.map((part, index) => {
-      if (part.type === 'mermaid') {
+      if (part.type === 'mermaid' || (part.type === 'code' && part.lang?.toLowerCase() === 'mermaid')) {
         return <MermaidDiagram key={index} chart={part.content} />;
       }
       if (part.type === 'code') {

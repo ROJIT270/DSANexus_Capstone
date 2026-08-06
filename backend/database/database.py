@@ -1,20 +1,31 @@
 import logging
+import os
+from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
 
 logger = logging.getLogger("dsanexus_api")
 
-POSTGRES_URL = "postgresql://postgres:root@localhost:5432/capstoneBackend"
-SQLITE_URL = "sqlite:///./capstoneBackend.db"
+# Load environment variables
+load_dotenv()
+
+DEFAULT_POSTGRES_URL = "postgresql://postgres:root@localhost:5432/capstoneBackend"
+DATABASE_URL = os.getenv("DATABASE_URL", DEFAULT_POSTGRES_URL)
 
 try:
-    # Try PostgreSQL connection first
-    engine = create_engine(POSTGRES_URL)
+    engine = create_engine(DATABASE_URL, pool_pre_ping=True)
     with engine.connect() as conn:
-        logger.info("Connected to PostgreSQL database: capstoneBackend")
+        logger.info(f"Successfully connected to PostgreSQL database: {DATABASE_URL.split('@')[-1] if '@' in DATABASE_URL else DATABASE_URL}")
 except Exception as e:
-    logger.warning(f"PostgreSQL connection unavailable ({e}). Falling back to local SQLite database.")
-    engine = create_engine(SQLITE_URL, connect_args={"check_same_thread": False})
+    logger.critical(f"PostgreSQL connection failed: {e}")
+    logger.critical("PostgreSQL service is not running or database 'capstoneBackend' does not exist.")
+    logger.critical("Run 'sudo systemctl start postgresql' and ensure database 'capstoneBackend' exists.")
+    raise RuntimeError(
+        f"PostgreSQL Connection Error: {e}\n"
+        "Please start PostgreSQL service using: 'sudo systemctl start postgresql'"
+    ) from e
+
+
 
 SessionLocal = sessionmaker(
     autocommit=False,

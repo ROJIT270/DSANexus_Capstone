@@ -27,7 +27,11 @@ export default function MermaidDiagram({ chart }: MermaidDiagramProps) {
         setErrorMessage(null);
         // Generate a unique ID for this render cycle
         const uniqueId = `mermaid-${Math.random().toString(36).substring(2, 9)}`;
-        const sanitizedChart = chart.trim();
+        const sanitizedChart = chart
+          .trim()
+          .replace(/^`{1,3}(?:mermaid)?/i, '')
+          .replace(/`{1,3}$/, '')
+          .trim();
         
         // Render chart using Mermaid v10+ API
         const { svg } = await mermaid.render(uniqueId, sanitizedChart);

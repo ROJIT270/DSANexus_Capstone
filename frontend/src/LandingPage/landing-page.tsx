@@ -1,13 +1,8 @@
 import { Button } from "../components/button";
 import { Card } from "../components/card";
 
-import { ImpactCards } from "../components/impact-cards";
 import TransparentIcon from "../icons/transparent-icon";
-import SourceManagementIcon from "../icons/souce-management-icon";
 import GroundedResponseIcon from "../icons/grounded-respone-icon";
-import AcademicIcon from "../icons/academic-icon";
-import LegalIcon from "../icons/legal-analysis-icon";
-import FinancialIcon from "../icons/financial-reports";
 import { useNavigate } from "react-router-dom";
 
 export const LandingPage = () => {

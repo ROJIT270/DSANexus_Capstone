@@ -185,7 +185,7 @@ class ChatRequest(BaseModel):
             raise ValueError("Query cannot be empty or whitespace only.")
         return v.strip()
 
-DIAGRAM_KEYWORDS = ["draw", "visualize", "flowchart", "mermaid", "diagram", "sketch"]
+DIAGRAM_KEYWORDS = ["draw", "visualize", "flowchart", "mermaid", "diagram", "sketch", "graph", "tree", "illustration"]
 
 
 # --- HEALTH CHECK ---
@@ -202,25 +202,26 @@ def chat_endpoint(request: ChatRequest):
         if chat_titles[request.chat_id] in ("New Chat", f"Chat Session ({request.chat_id[:6]}...)"):
             chat_titles[request.chat_id] = generate_chat_title(request.user_query)
 
+        is_diagram_request = any(word in request.user_query.lower() for word in DIAGRAM_KEYWORDS)
+
         # Contextualize query using session history (resolves pronouns like "it", "its", "this")
         search_query = contextualize_query(request.chat_id, request.user_query)
         data, score = get_optimized_context(search_query)
-
-        if not data or score < 0.65:
-            return {
-                "reply": "I couldn't find relevant information in the DSA database to answer this query accurately.",
-                "source": "No Source",
-                "page": "N/A",
-                "confidence": float(score),
-            }
-
-        is_diagram_request = any(word in request.user_query.lower() for word in DIAGRAM_KEYWORDS)
+        context_text = data["text"] if data and isinstance(data, dict) and "text" in data else ""
 
         if is_diagram_request:
-            response = generate_diagram_with_groq(request.user_query, data["text"])
+            response = generate_diagram_with_groq(request.user_query, context_text)
             source = "Groq Visualization Engine"
             page = "N/A"
         else:
+            if not data or score < 0.65:
+                return {
+                    "reply": "I couldn't find relevant information in the DSA database to answer this query accurately.",
+                    "source": "No Source",
+                    "page": "N/A",
+                    "confidence": float(score),
+                }
+
             response = generate_answer(request.chat_id, request.user_query, data)
             source = data.get("source", "Unknown")
             page = data.get("page", "N/A")
@@ -261,28 +262,12 @@ async def chat_stream_endpoint(request: ChatRequest):
             if chat_titles[request.chat_id] in ("New Chat", f"Chat Session ({request.chat_id[:6]}...)"):
                 chat_titles[request.chat_id] = generate_chat_title(request.user_query)
 
+            is_diagram_request = any(word in request.user_query.lower() for word in DIAGRAM_KEYWORDS)
+
             # 1. Contextualize query using session history (resolves pronouns like "it", "its", "this")
             search_query = contextualize_query(request.chat_id, request.user_query)
             data, score = get_optimized_context(search_query)
-
-            if not data or score < 0.65:
-                meta_payload = json.dumps({
-                    "type": "metadata",
-                    "source": "No Source",
-                    "page": "N/A",
-                    "confidence": float(score),
-                    "title": chat_titles[request.chat_id]
-                })
-                yield f"data: {meta_payload}\n\n"
-                
-                reply_text = "I couldn't find relevant information in the DSA database to answer this query accurately."
-                for word in reply_text.split(" "):
-                    yield f"data: {json.dumps({'token': word + ' '})}\n\n"
-                yield "data: [DONE]\n\n"
-                return
-
-            # 2. Diagram vs. text routing
-            is_diagram_request = any(word in request.user_query.lower() for word in DIAGRAM_KEYWORDS)
+            context_text = data["text"] if data and isinstance(data, dict) and "text" in data else ""
 
             full_response_buffer = []
             if is_diagram_request:
@@ -298,11 +283,27 @@ async def chat_stream_endpoint(request: ChatRequest):
                 })
                 yield f"data: {meta_payload}\n\n"
 
-                for token in stream_with_meta_filter(generate_diagram_stream(request.user_query, data["text"])):
+                for token in stream_with_meta_filter(generate_diagram_stream(request.user_query, context_text)):
                     full_response_buffer.append(token)
                     yield f"data: {json.dumps({'token': token})}\n\n"
                 response = "".join(full_response_buffer)
             else:
+                if not data or score < 0.65:
+                    meta_payload = json.dumps({
+                        "type": "metadata",
+                        "source": "No Source",
+                        "page": "N/A",
+                        "confidence": float(score),
+                        "title": chat_titles[request.chat_id]
+                    })
+                    yield f"data: {meta_payload}\n\n"
+                    
+                    reply_text = "I couldn't find relevant information in the DSA database to answer this query accurately."
+                    for word in reply_text.split(" "):
+                        yield f"data: {json.dumps({'token': word + ' '})}\n\n"
+                    yield "data: [DONE]\n\n"
+                    return
+
                 source = data.get("source", "Unknown")
                 page = data.get("page", "N/A")
                 
